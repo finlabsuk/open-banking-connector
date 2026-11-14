@@ -42,6 +42,26 @@ public class ConsentAuth
         };
     }
 
+    public static ConsentAuth Create(BankTestSettings bankTestSettings, IBankProfileService bankProfileService)
+    {
+        PlaywrightLaunchOptions launchOptions =
+            bankTestSettings.Auth.PlaywrightLaunch;
+        if (launchOptions is null)
+        {
+            throw new ArgumentNullException($"{nameof(launchOptions)}");
+        }
+        var browserTypeLaunchOptions = new BrowserTypeLaunchOptions
+        {
+            Args = launchOptions.ProcessedArgs,
+            ExecutablePath = launchOptions.ProcessedExecutablePath,
+            Headless = launchOptions.Headless,
+            SlowMo = launchOptions.ProcessedSlowMo,
+            Timeout = launchOptions.TimeOut
+        };
+        EmailOptions emailOptions = bankTestSettings.Auth.Email;
+        return new ConsentAuth(browserTypeLaunchOptions, emailOptions, bankProfileService);
+    }
+
     public async Task<AuthContextUpdateAuthResultResponse> PerformAuth(
         RedirectObserver redirectObserver,
         string authUrl,

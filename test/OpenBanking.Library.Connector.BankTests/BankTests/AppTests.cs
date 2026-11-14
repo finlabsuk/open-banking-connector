@@ -26,7 +26,6 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration.UserSecrets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Microsoft.Playwright;
 using ObSealCertificateRequest =
     FinnovationLabs.OpenBanking.Library.Connector.Models.Public.Management.Request.ObSealCertificate;
 using ObWacCertificateRequest =
@@ -91,62 +90,64 @@ public class AppTests
     public static async Task ClassInitialize(TestContext context)
     {
         Console.WriteLine("AppTest ClassInitialize");
-        _classLevelWebApplicationFactory = new BankTestingFixture();
-        _appContextFixture = new AppContextFixture();
+        _classLevelWebApplicationFactory = AssemblyFixtures.BankTestingFixture;
+        _appContextFixture = AssemblyFixtures.AppContextFixture;
+
+        // Bank tests cannot run while a manual test is enabled (check before encryption key is changed)
+        if (ManualTests.EnabledTests.Count > 0)
+        {
+            Assert.Fail(
+                $"A manual test is enabled ({ManualTests.EnabledTests[0]}). Bank tests cannot run while a " +
+                "manual test is enabled: restore its [Ignore] or run only that test.");
+        }
+
         await SetUpEncryptionKey();
     }
 
     [ClassCleanup]
     public static async Task ClassCleanup()
     {
-        try
+        using HttpClient httpClient = _classLevelWebApplicationFactory.CreateClient();
+        var webAppClient = new WebAppClient(httpClient);
+        var managementApiClient = new ManagementApiClient(webAppClient);
+
+        // Delete all software statements and certificates created during this run
+        foreach (Lazy<Task<SoftwareStatementCreateResult>> lazy in _softwareStatementsByName.Values)
         {
-            using HttpClient httpClient = _classLevelWebApplicationFactory.CreateClient();
-            var webAppClient = new WebAppClient(httpClient);
-            var managementApiClient = new ManagementApiClient(webAppClient);
-
-            // Delete all software statements and certificates created during this run
-            foreach (Lazy<Task<SoftwareStatementCreateResult>> lazy in _softwareStatementsByName.Values)
+            try
             {
-                try
-                {
-                    SoftwareStatementCreateResult softwareStatement = await lazy.Value;
-                    await SoftwareStatementDelete(
-                        softwareStatement.obWacCertificateResponse.Id,
-                        softwareStatement.obSealCertificateResponse.Id,
-                        softwareStatement.softwareStatementResponse.Id,
-                        managementApiClient);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine(
-                        $"AppTest ClassCleanup: failed to delete software statement. Error: {ex.Message}");
-                }
+                SoftwareStatementCreateResult softwareStatement = await lazy.Value;
+                await SoftwareStatementDelete(
+                    softwareStatement.obWacCertificateResponse.Id,
+                    softwareStatement.obSealCertificateResponse.Id,
+                    softwareStatement.softwareStatementResponse.Id,
+                    managementApiClient);
             }
-            Console.WriteLine(
-                $"AppTest ClassCleanup: finished software statement cleanup ({_softwareStatementsByName.Count} processed).");
-
-            // Delete the encryption key
-            if (_encryptionKeyDescriptionId != Guid.Empty)
+            catch (Exception ex)
             {
-                try
-                {
-                    await EncryptionKeyDescriptionDelete(_encryptionKeyDescriptionId, managementApiClient);
-                    Console.WriteLine(
-                        $"AppTest ClassCleanup: deleted encryption key description (Id = {_encryptionKeyDescriptionId}).");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine(
-                        $"AppTest ClassCleanup: failed to delete encryption key description (Id = {_encryptionKeyDescriptionId}). Error: {ex.Message}");
-                }
+                Console.WriteLine($"AppTest ClassCleanup: failed to delete software statement. Error: {ex.Message}");
             }
         }
-        finally
+        Console.WriteLine(
+            $"AppTest ClassCleanup: finished software statement cleanup ({_softwareStatementsByName.Count} processed).");
+
+        // Delete the encryption key
+        if (_encryptionKeyDescriptionId != Guid.Empty)
         {
-            _appContextFixture.Dispose();
-            await _classLevelWebApplicationFactory.DisposeAsync();
+            try
+            {
+                await EncryptionKeyDescriptionDelete(_encryptionKeyDescriptionId, managementApiClient);
+                Console.WriteLine(
+                    $"AppTest ClassCleanup: deleted encryption key description (Id = {_encryptionKeyDescriptionId}).");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(
+                    $"AppTest ClassCleanup: failed to delete encryption key description (Id = {_encryptionKeyDescriptionId}). Error: {ex.Message}");
+            }
         }
+
+        // Note: shared fixtures are disposed in AssemblyFixtures.AssemblyCleanup
     }
 
     public static IEnumerable<object[]> GetTestCases(TestType testType)
@@ -491,22 +492,7 @@ public class AppTests
         var memoryCache = appServiceProvider.GetRequiredService<IMemoryCache>();
 
         // Create consent auth
-        PlaywrightLaunchOptions launchOptions =
-            bankTestSettings.Auth.PlaywrightLaunch;
-        if (launchOptions is null)
-        {
-            throw new ArgumentNullException($"{nameof(launchOptions)}");
-        }
-        var browserTypeLaunchOptions = new BrowserTypeLaunchOptions
-        {
-            Args = launchOptions.ProcessedArgs,
-            ExecutablePath = launchOptions.ProcessedExecutablePath,
-            Headless = launchOptions.Headless,
-            SlowMo = launchOptions.ProcessedSlowMo,
-            Timeout = launchOptions.TimeOut
-        };
-        EmailOptions emailOptions = bankTestSettings.Auth.Email;
-        var consentAuth = new ConsentAuth(browserTypeLaunchOptions, emailOptions, bankProfileDefinitions);
+        var consentAuth = ConsentAuth.Create(bankTestSettings, bankProfileDefinitions);
 
         // Get or create the software statement and certificates for this test's software statement name.
         SoftwareStatementResponse softwareStatementResponse =

@@ -47,7 +47,17 @@ public class RedirectObserver
 
     public async Task<AuthContextUpdateAuthResultResponse> ProcessRedirect(TestingAuthResult authResult)
     {
-        AuthContextUpdateAuthResultResponse response = await ProcessRedirectFcn(authResult);
+        // Process redirect (pass any failure to waiting test as well as caller)
+        AuthContextUpdateAuthResultResponse response;
+        try
+        {
+            response = await ProcessRedirectFcn(authResult);
+        }
+        catch (Exception ex)
+        {
+            _taskCompletionSource.TrySetException(ex);
+            throw;
+        }
         _taskCompletionSource.TrySetResult(response);
 
         return response;

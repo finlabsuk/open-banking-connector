@@ -2,6 +2,7 @@
 // Finnovation Labs Limited licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using FinnovationLabs.OpenBanking.Library.Connector.BankTests.ManualTestsSupport;
 using FinnovationLabs.OpenBanking.Library.Connector.Models.Public.AccountAndTransaction.Response;
 using FinnovationLabs.OpenBanking.Library.Connector.Models.Public.PaymentInitiation.Response;
 using FinnovationLabs.OpenBanking.Library.Connector.Models.Public.Response;
@@ -34,6 +35,9 @@ public class TestingMethods
         get;
         private set;
     }
+
+    // Handler for auth context create requests (set while ManualTests.AllowTestAuthViaAuthContextCreate runs)
+    internal AuthContextCreateHandler? AuthContextCreateHandler { get; set; }
 
     public void RegisterCreateAccountAccessConsentAuthContext(
         Func<Guid, Task<AccountAccessConsentAuthContextCreateResponse>> createAccountAccessConsentAuthContext)
