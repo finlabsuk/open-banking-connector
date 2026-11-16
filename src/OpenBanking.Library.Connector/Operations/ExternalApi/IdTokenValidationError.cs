@@ -8,6 +8,14 @@ using FinnovationLabs.OpenBanking.Library.Connector.Models.Fapi;
 
 namespace FinnovationLabs.OpenBanking.Library.Connector.Operations.ExternalApi;
 
+// Where the ID token came from (auth redirect or a token endpoint grant).
+internal enum IdTokenSource
+{
+    AuthRedirect,
+    AuthCodeGrant,
+    RefreshTokenGrant
+}
+
 internal enum IdTokenValidationErrorType
 {
     IdTokenExpired,
@@ -32,6 +40,7 @@ internal enum IdTokenValidationErrorType
 
 internal record IdTokenValidationError(
     IdTokenBase IdToken,
+    IdTokenSource IdTokenSource,
     IdTokenValidationErrorType IdTokenValidationErrorType) : ServerError
 {
     public override ServerErrorType ServerErrorType => ServerErrorType.IdTokenValidationError;
@@ -74,6 +83,7 @@ internal record IdTokenValidationError(
             ["exp"] = IdToken.Exp,
             ["acr"] = IdToken.Acr?.ToString().ToCamelCase(),
             ["authTime"] = IdToken.AuthTime,
+            ["idTokenSource"] = IdTokenSource.ToString().ToCamelCase(),
             ["idTokenValidationErrorType"] = IdTokenValidationErrorType.ToString().ToCamelCase()
         };
 }

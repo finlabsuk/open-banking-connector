@@ -86,13 +86,17 @@ internal class GrantPost : IGrantPost
             expectedNonce,
             supportsSca,
             idTokenProcessingCustomBehaviour,
-            baseIdTokenProcessingCustomBehaviour);
+            baseIdTokenProcessingCustomBehaviour,
+            IdTokenSource.AuthRedirect);
 
         // Validate ID token subject claim
         if (string.IsNullOrEmpty(idTokenObject.Subject))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idTokenObject, IdTokenValidationErrorType.SubjectEmpty));
+                new IdTokenValidationError(
+                    idTokenObject,
+                    IdTokenSource.AuthRedirect,
+                    IdTokenValidationErrorType.SubjectEmpty));
         }
         IdTokenSubClaimType idTokenSubClaimType =
             IdTokenProcessingCustomBehaviour.GetIdTokenSubClaimType(
@@ -113,6 +117,7 @@ internal class GrantPost : IGrantPost
                         throw new HttpResponseException(
                             new IdTokenValidationError(
                                 idTokenObject,
+                                IdTokenSource.AuthRedirect,
                                 IdTokenValidationErrorType.SubjectEndUserIdMismatch));
                     }
                 }
@@ -122,7 +127,10 @@ internal class GrantPost : IGrantPost
                 if (!string.Equals(idTokenObject.Subject, externalApiConsentId))
                 {
                     throw new HttpResponseException(
-                        new IdTokenValidationError(idTokenObject, IdTokenValidationErrorType.SubjectConsentIdMismatch));
+                        new IdTokenValidationError(
+                            idTokenObject,
+                            IdTokenSource.AuthRedirect,
+                            IdTokenValidationErrorType.SubjectConsentIdMismatch));
                 }
 
                 break;
@@ -130,7 +138,10 @@ internal class GrantPost : IGrantPost
                 if (!string.Equals(idTokenObject.Subject, externalApiClientId))
                 {
                     throw new HttpResponseException(
-                        new IdTokenValidationError(idTokenObject, IdTokenValidationErrorType.SubjectClientIdMismatch));
+                        new IdTokenValidationError(
+                            idTokenObject,
+                            IdTokenSource.AuthRedirect,
+                            IdTokenValidationErrorType.SubjectClientIdMismatch));
                 }
 
                 break;
@@ -143,7 +154,10 @@ internal class GrantPost : IGrantPost
         if (!string.Equals(idTokenObject.CodeHash, codeHash))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idTokenObject, IdTokenValidationErrorType.CodeHashMismatch));
+                new IdTokenValidationError(
+                    idTokenObject,
+                    IdTokenSource.AuthRedirect,
+                    IdTokenValidationErrorType.CodeHashMismatch));
         }
 
         // Validate ID token state hash claim
@@ -151,7 +165,10 @@ internal class GrantPost : IGrantPost
         if (!string.Equals(idTokenObject.StateHash, stateHash))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idTokenObject, IdTokenValidationErrorType.StateHashMismatch));
+                new IdTokenValidationError(
+                    idTokenObject,
+                    IdTokenSource.AuthRedirect,
+                    IdTokenValidationErrorType.StateHashMismatch));
         }
 
         return (outputExternalApiUserId, idTokenObject.Acr, idTokenObject.AuthTime);
@@ -369,7 +386,8 @@ internal class GrantPost : IGrantPost
                 expectedNonce,
                 bankProfileForTppReportingMetrics,
                 supportsSca,
-                externalApiUserId);
+                externalApiUserId,
+                IdTokenSource.AuthCodeGrant);
         }
 
         return (response, acr, authTime);
@@ -476,7 +494,8 @@ internal class GrantPost : IGrantPost
                 expectedNonce,
                 bankProfileForTppReportingMetrics,
                 supportsSca,
-                externalApiUserId);
+                externalApiUserId,
+                IdTokenSource.RefreshTokenGrant);
         }
 
         return response;
@@ -548,12 +567,13 @@ internal class GrantPost : IGrantPost
         string expectedNonce,
         bool supportsSca,
         IdTokenProcessingCustomBehaviour? idTokenProcessingCustomBehaviour,
-        IdTokenProcessingCustomBehaviour? baseIdTokenProcessingCustomBehaviour)
+        IdTokenProcessingCustomBehaviour? baseIdTokenProcessingCustomBehaviour,
+        IdTokenSource idTokenSource)
     {
         if (idToken.Exp < DateTimeOffset.UtcNow)
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.IdTokenExpired));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.IdTokenExpired));
         }
 
         bool idTokenMayNotHaveConsentIdClaim =
@@ -564,13 +584,13 @@ internal class GrantPost : IGrantPost
             idToken.ConsentId is null)
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.ConsentIdMissing));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.ConsentIdMissing));
         }
         if (idToken.ConsentId is not null &&
             !string.Equals(idToken.ConsentId, externalApiConsentId))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.ConsentIdMismatch));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.ConsentIdMismatch));
         }
 
         bool idTokenMayNotHaveNonceClaim =
@@ -581,14 +601,14 @@ internal class GrantPost : IGrantPost
             idToken.Nonce is null)
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.NonceMissing));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.NonceMissing));
         }
 
         if (idToken.Nonce is not null &&
             !string.Equals(idToken.Nonce, expectedNonce))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.NonceMismatch));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.NonceMismatch));
         }
 
         bool idTokenMayNotHaveAuthTimeClaim =
@@ -599,7 +619,7 @@ internal class GrantPost : IGrantPost
             idToken.AuthTime is null)
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.AuthTimeMissing));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.AuthTimeMissing));
         }
 
         bool idTokenMayNotHaveAcrClaim =
@@ -609,7 +629,8 @@ internal class GrantPost : IGrantPost
         if (!idTokenMayNotHaveAcrClaim &&
             idToken.Acr is null)
         {
-            throw new HttpResponseException(new IdTokenValidationError(idToken, IdTokenValidationErrorType.AcrMissing));
+            throw new HttpResponseException(
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.AcrMissing));
         }
 
         bool doNotValidateIdTokenAcrClaim =
@@ -623,7 +644,7 @@ internal class GrantPost : IGrantPost
                 !doNotValidateIdTokenAcrClaim)
             {
                 throw new HttpResponseException(
-                    new IdTokenValidationError(idToken, IdTokenValidationErrorType.AcrMismatch));
+                    new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.AcrMismatch));
             }
         }
 
@@ -633,13 +654,13 @@ internal class GrantPost : IGrantPost
         if (!string.Equals(idToken.Issuer, issClaim))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.IssuerMismatch));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.IssuerMismatch));
         }
 
         if (!string.Equals(idToken.Audience, externalApiClientId))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.AudienceMismatch));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.AudienceMismatch));
         }
     }
 
@@ -693,7 +714,8 @@ internal class GrantPost : IGrantPost
         string expectedNonce,
         BankProfileEnum? bankProfileForTppReportingMetrics,
         bool supportsSca,
-        string? externalApiUserId)
+        string? externalApiUserId,
+        IdTokenSource idTokenSource)
     {
         // Check for empty token
         if (string.IsNullOrEmpty(idTokenEncoded))
@@ -718,13 +740,14 @@ internal class GrantPost : IGrantPost
             expectedNonce,
             supportsSca,
             idTokenProcessingCustomBehaviour,
-            baseIdTokenProcessingCustomBehaviour);
+            baseIdTokenProcessingCustomBehaviour,
+            idTokenSource);
 
         // Validate ID token subject claim
         if (string.IsNullOrEmpty(idToken.Subject))
         {
             throw new HttpResponseException(
-                new IdTokenValidationError(idToken, IdTokenValidationErrorType.SubjectEmpty));
+                new IdTokenValidationError(idToken, idTokenSource, IdTokenValidationErrorType.SubjectEmpty));
         }
         IdTokenSubClaimType idTokenSubClaimType =
             IdTokenProcessingCustomBehaviour.GetIdTokenSubClaimType(
@@ -736,13 +759,19 @@ internal class GrantPost : IGrantPost
                 if (externalApiUserId is null)
                 {
                     throw new HttpResponseException(
-                        new IdTokenValidationError(idToken, IdTokenValidationErrorType.SubjectEndUserIdNotFound));
+                        new IdTokenValidationError(
+                            idToken,
+                            idTokenSource,
+                            IdTokenValidationErrorType.SubjectEndUserIdNotFound));
                 }
 
                 if (!string.Equals(idToken.Subject, externalApiUserId))
                 {
                     throw new HttpResponseException(
-                        new IdTokenValidationError(idToken, IdTokenValidationErrorType.SubjectEndUserIdMismatch));
+                        new IdTokenValidationError(
+                            idToken,
+                            idTokenSource,
+                            IdTokenValidationErrorType.SubjectEndUserIdMismatch));
                 }
 
                 break;
@@ -750,7 +779,10 @@ internal class GrantPost : IGrantPost
                 if (!string.Equals(idToken.Subject, externalApiConsentId))
                 {
                     throw new HttpResponseException(
-                        new IdTokenValidationError(idToken, IdTokenValidationErrorType.SubjectConsentIdMismatch));
+                        new IdTokenValidationError(
+                            idToken,
+                            idTokenSource,
+                            IdTokenValidationErrorType.SubjectConsentIdMismatch));
                 }
 
                 break;
@@ -758,7 +790,10 @@ internal class GrantPost : IGrantPost
                 if (!string.Equals(idToken.Subject, externalApiClientId))
                 {
                     throw new HttpResponseException(
-                        new IdTokenValidationError(idToken, IdTokenValidationErrorType.SubjectClientIdMismatch));
+                        new IdTokenValidationError(
+                            idToken,
+                            idTokenSource,
+                            IdTokenValidationErrorType.SubjectClientIdMismatch));
                 }
 
                 break;
@@ -773,7 +808,10 @@ internal class GrantPost : IGrantPost
             if (!string.Equals(idToken.AccessTokenHash, accessTokenHash))
             {
                 throw new HttpResponseException(
-                    new IdTokenValidationError(idToken, IdTokenValidationErrorType.AccessTokenHashMismatch));
+                    new IdTokenValidationError(
+                        idToken,
+                        idTokenSource,
+                        IdTokenValidationErrorType.AccessTokenHashMismatch));
             }
         }
 
