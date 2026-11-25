@@ -3,7 +3,7 @@
   "info": {
     "title": "Management API",
     "description": "Management API for Open Banking Connector Web App",
-    "version": "25.0.0"
+    "version": "25.0.2"
   },
   "paths": {
     "/manage/bank-registrations": {

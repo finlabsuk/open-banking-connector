@@ -46,6 +46,8 @@ public class BankProfileHiddenProperties
 {
     public string? IssuerUrl { get; set; }
 
+    public string? OpenIdConfigurationUrl { get; set; }
+
     public string? FinancialId { get; set; }
 
     public DynamicClientRegistrationApiVersion? DefaultClientRegistrationApiVersion { get; set; }

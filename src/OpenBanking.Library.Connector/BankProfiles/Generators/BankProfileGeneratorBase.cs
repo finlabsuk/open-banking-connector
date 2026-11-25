@@ -73,6 +73,9 @@ public abstract class BankProfileGeneratorBase<TBank> : IBankProfileGenerator<TB
                 IssuerUrl = GetFirstNonemptyOrNullValue(
                     bankHiddenProps?.IssuerUrl,
                     defaultHiddenProps?.IssuerUrl),
+                OpenIdConfigurationUrl = GetFirstNonemptyOrNullValue(
+                    bankHiddenProps?.OpenIdConfigurationUrl,
+                    defaultHiddenProps?.OpenIdConfigurationUrl),
                 FinancialId = GetFirstNonemptyOrNullValue(
                     bankHiddenProps?.FinancialId,
                     defaultHiddenProps?.FinancialId),
@@ -164,6 +167,14 @@ public abstract class BankProfileGeneratorBase<TBank> : IBankProfileGenerator<TB
             GetHiddenPropertyExceptionMessage(
                 bank,
                 nameof(BankProfileHiddenProperties.IssuerUrl)));
+
+    protected string GetOpenIdConfigurationUrl(TBank bank) =>
+        GetBankProfileHiddenProperties(bank)
+            ?.OpenIdConfigurationUrl ??
+        throw new KeyNotFoundException(
+            GetHiddenPropertyExceptionMessage(
+                bank,
+                nameof(BankProfileHiddenProperties.OpenIdConfigurationUrl)));
 
     protected string GetFinancialId(TBank bank) =>
         GetBankProfileHiddenProperties(bank)

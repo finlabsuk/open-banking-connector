@@ -156,6 +156,10 @@ public class NatWestGenerator : BankProfileGeneratorBase<NatWestBank>
             },
             CustomBehaviour = new CustomBehaviourClass
             {
+                OpenIdConfigurationGet =
+                    bank is NatWestBank.NatWestSandbox or NatWestBank.RoyalBankOfScotlandSandbox
+                        ? new OpenIdConfigurationGetCustomBehaviour { Url = GetOpenIdConfigurationUrl(bank) }
+                        : null,
                 BaseIdTokenProcessingCustomBehaviour = bank is NatWestBank.Coutts
                     ? new IdTokenProcessingCustomBehaviour { IdTokenSubClaimType = IdTokenSubClaimType.EndUserId }
                     : null,
@@ -174,6 +178,8 @@ public class NatWestGenerator : BankProfileGeneratorBase<NatWestBank>
                 AccountAccessConsentAuthGet = new AccountAccessConsentAuthGetCustomBehaviour
                 {
                     AudClaim = GetAudClaim(bank),
+                    AddRedundantOAuth2StateRequestParameter =
+                        bank is NatWestBank.NatWestSandbox or NatWestBank.RoyalBankOfScotlandSandbox,
                     IdTokenProcessingCustomBehaviour =
                         new IdTokenProcessingCustomBehaviour
                         {
@@ -230,6 +236,8 @@ public class NatWestGenerator : BankProfileGeneratorBase<NatWestBank>
                 DomesticPaymentConsentAuthGet = new DomesticPaymentConsentAuthGetCustomBehaviour
                 {
                     AudClaim = GetAudClaim(bank),
+                    AddRedundantOAuth2StateRequestParameter =
+                        bank is NatWestBank.NatWestSandbox or NatWestBank.RoyalBankOfScotlandSandbox,
                     IdTokenProcessingCustomBehaviour =
                         new IdTokenProcessingCustomBehaviour
                         {
@@ -256,6 +264,8 @@ public class NatWestGenerator : BankProfileGeneratorBase<NatWestBank>
                 DomesticVrpConsentAuthGet = new ConsentAuthGetCustomBehaviour
                 {
                     AudClaim = GetAudClaim(bank),
+                    AddRedundantOAuth2StateRequestParameter =
+                        bank is NatWestBank.NatWestSandbox or NatWestBank.RoyalBankOfScotlandSandbox,
                     IdTokenProcessingCustomBehaviour =
                         new IdTokenProcessingCustomBehaviour
                         {
